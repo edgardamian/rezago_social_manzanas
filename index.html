@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Índice de Rezago Social - Manzanas</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+        }
+        
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        #sidebar {
+            width: 300px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+        
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .sidebar-header h2 {
+            margin: 0 0 10px 0;
+            font-size: 1.5em;
+        }
+        
+        .sidebar-header p {
+            margin: 0;
+            opacity: 0.9;
+            font-size: 0.9em;
+        }
+        
+        .legend {
+            padding: 20px;
+        }
+        
+        .legend h3 {
+            margin: 0 0 15px 0;
+            color: #333;
+            font-size: 1.1em;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 8px;
+            border-radius: 6px;
+            transition: background-color 0.2s;
+        }
+        
+        .legend-item:hover {
+            background-color: #f0f0f0;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 10px;
+            border: 2px solid rgba(0,0,0,0.1);
+        }
+        
+        .legend-text {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .info-panel {
+            padding: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .info-panel h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .info-item {
+            margin-bottom: 5px;
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .file-input-container {
+            padding: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .file-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #ddd;
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+        
+        .file-input:hover {
+            border-color: #667eea;
+        }
+        
+        .file-input input {
+            display: none;
+        }
+        
+        .leaflet-popup-content {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .popup-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        
+        .popup-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .popup-row:last-child {
+            border-bottom: none;
+        }
+        
+        .popup-label {
+            font-weight: 500;
+            color: #666;
+        }
+        
+        .popup-value {
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <div class="sidebar-header">
+                <h2>Índice de Rezago Social</h2>
+                <p>Manzanas urbanas clasificadas por nivel de rezago</p>
+            </div>
+            
+            <div class="legend">
+                <h3>Leyenda</h3>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #2E8B57;"></div>
+                    <span class="legend-text">Muy bajo</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #90EE90;"></div>
+                    <span class="legend-text">Bajo</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #FFD700;"></div>
+                    <span class="legend-text">Medio</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #FF8C00;"></div>
+                    <span class="legend-text">Alto</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #DC143C;"></div>
+                    <span class="legend-text">Muy alto</span>
+                </div>
+            </div>
+            
+            <div class="file-input-container">
+                <div class="file-input" onclick="document.getElementById('fileInput').click()">
+                    <input type="file" id="fileInput" accept=".geojson,.json" />
+                    <p>📁 Cargar otro archivo GeoJSON</p>
+                    <small>O selecciona un archivo diferente</small>
+                </div>
+                <div style="margin-top: 10px; padding: 10px; background-color: #f0f8ff; border-radius: 6px; font-size: 0.85em; color: #666;">
+                    <strong>Archivo actual:</strong> ./indice_manzanas/manzanas_irs.geojson
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Información</h3>
+                <div id="infoContent">
+                    <p>Carga tu archivo GeoJSON para visualizar las manzanas con su clasificación de rezago social.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="map"></div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    
+    <script>
+        // Inicializar el mapa centrado en Morelia, Michoacán
+        const map = L.map('map').setView([19.7017, -101.1963], 11);
+        
+        // Agregar capa base
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        // Variable para almacenar la capa de datos
+        let dataLayer;
+        
+        // Colores para cada clasificación
+        const colorMapping = {
+            'Muy bajo': '#2E8B57',   // Verde oscuro
+            'Bajo': '#90EE90',       // Verde claro
+            'Medio': '#FFD700',      // Amarillo
+            'Alto': '#FF8C00',       // Naranja
+            'Muy alto': '#DC143C'    // Rojo
+        };
+        
+        // Función para obtener el color según el grado
+        function getColor(grado) {
+            return colorMapping[grado] || '#808080'; // Gris por defecto
+        }
+        
+        // Función para estilizar las características
+        function style(feature) {
+            const grado = feature.properties.Grado;
+            return {
+                fillColor: getColor(grado),
+                weight: 1,
+                opacity: 0.8,
+                color: '#333333',
+                dashArray: '',
+                fillOpacity: 0.7
+            };
+        }
+        
+        // Función para crear el contenido del popup
+        function createPopupContent(properties) {
+            const grado = properties.Grado || 'No disponible';
+            const indice = properties.indice ? properties.indice.toFixed(4) : 'No disponible';
+            const clave = properties['Clave.geoestadística'] || 'No disponible';
+            
+            let content = `
+                <div class="popup-title">Manzana: ${clave}</div>
+                <div class="popup-row">
+                    <span class="popup-label">Grado de rezago:</span>
+                    <span class="popup-value"><strong>${grado}</strong></span>
+                </div>
+                <div class="popup-row">
+                    <span class="popup-label">Índice:</span>
+                    <span class="popup-value">${indice}</span>
+                </div>
+            `;
+            
+            // Agregar algunos indicadores importantes
+            const indicadores = [
+                { key: 'Porcentaje.de.población.de.15.años.y.más.analfabeta', label: 'Analfabetismo (%)' },
+                { key: 'Porcentaje.de.población.sin.afiliación.a.servicios.de.salud', label: 'Sin servicios de salud (%)' },
+                { key: 'Porcentaje.de.viviendas.particulares.habitadas.con.piso.de.tierra', label: 'Piso de tierra (%)' },
+                { key: 'Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.agua.entubada.en.el.ámbito.de.la.vivienda', label: 'Sin agua entubada (%)' }
+            ];
+            
+            indicadores.forEach(ind => {
+                const valor = properties[ind.key];
+                if (valor !== undefined) {
+                    content += `
+                        <div class="popup-row">
+                            <span class="popup-label">${ind.label}:</span>
+                            <span class="popup-value">${valor}%</span>
+                        </div>
+                    `;
+                }
+            });
+            
+            return content;
+        }
+        
+        // Función para manejar eventos de cada feature
+        function onEachFeature(feature, layer) {
+            // Popup
+            const popupContent = createPopupContent(feature.properties);
+            layer.bindPopup(popupContent);
+            
+            // Eventos de hover
+            layer.on({
+                mouseover: function(e) {
+                    const layer = e.target;
+                    layer.setStyle({
+                        weight: 3,
+                        opacity: 1,
+                        fillOpacity: 0.9
+                    });
+                    layer.bringToFront();
+                },
+                mouseout: function(e) {
+                    dataLayer.resetStyle(e.target);
+                }
+            });
+        }
+        
+        // Función para cargar y procesar el GeoJSON
+        function loadGeoJSON(geojsonData) {
+            // Remover capa anterior si existe
+            if (dataLayer) {
+                map.removeLayer(dataLayer);
+            }
+            
+            // Crear nueva capa
+            dataLayer = L.geoJSON(geojsonData, {
+                style: style,
+                onEachFeature: onEachFeature
+            }).addTo(map);
+            
+            // Ajustar vista al contenido
+            map.fitBounds(dataLayer.getBounds(), { padding: [10, 10] });
+            
+            // Actualizar información
+            updateInfo(geojsonData);
+        }
+        
+        // Función para actualizar la información en el panel
+        function updateInfo(geojsonData) {
+            const features = geojsonData.features;
+            const total = features.length;
+            
+            // Contar por grado
+            const gradoCounts = {};
+            features.forEach(feature => {
+                const grado = feature.properties.Grado;
+                gradoCounts[grado] = (gradoCounts[grado] || 0) + 1;
+            });
+            
+            let infoHTML = `
+                <div class="info-item"><strong>Total de manzanas:</strong> ${total}</div>
+                <hr style="margin: 10px 0;">
+            `;
+            
+            Object.keys(gradoCounts).forEach(grado => {
+                const count = gradoCounts[grado];
+                const percentage = ((count / total) * 100).toFixed(1);
+                infoHTML += `
+                    <div class="info-item">
+                        <strong>${grado}:</strong> ${count} (${percentage}%)
+                    </div>
+                `;
+            });
+            
+            document.getElementById('infoContent').innerHTML = infoHTML;
+        }
+        
+        // Manejar la carga de archivos
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const geojsonData = JSON.parse(e.target.result);
+                        loadGeoJSON(geojsonData);
+                    } catch (error) {
+                        alert('Error al leer el archivo: ' + error.message);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+        
+        // Cargar datos de muestra (los que proporcionaste)
+        const sampleData = {
+            "type": "FeatureCollection",
+            "name": "manzanas_irs",
+            "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+            "features": [
+                { "type": "Feature", "properties": { "Clave.geoestadística": "1605300015190003", "Porcentaje.de.población.de.15.años.y.más.analfabeta": 0.0, "Porcentaje.de.población.de.6.a.11.años.que.no.asiste.a.la.escuela": 0.0, "Porcentaje.de.población.de.15.años.y.más.con.educación.básica.incompleta": 0.0, "Porcentaje.de.población.sin.afiliación.a.servicios.de.salud": 12.2, "Porcentaje.de.viviendas.particulares.habitadas.con.piso.de.tierra": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.excusado.o.sanitario": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.agua.entubada.en.el.ámbito.de.la.vivienda": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.drenaje": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.energía.eléctrica": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.lavadora": 10.7, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.refrigerador": 0.0, "indice": -1.7272870557674995, "Grado": "Muy bajo" }, "geometry": { "type": "MultiPolygon", "coordinates": [ [ [ [ -101.240338520400712, 19.669970161243786 ], [ -101.240637060804488, 19.669868542364426 ], [ -101.241231748163088, 19.671260644873307 ], [ -101.240937647246724, 19.671376287207913 ], [ -101.240338520400712, 19.669970161243786 ] ] ] ] } },
+                { "type": "Feature", "properties": { "Clave.geoestadística": "1605300013654021", "Porcentaje.de.población.de.15.años.y.más.analfabeta": 0.0, "Porcentaje.de.población.de.6.a.11.años.que.no.asiste.a.la.escuela": 0.0, "Porcentaje.de.población.de.15.años.y.más.con.educación.básica.incompleta": 16.7, "Porcentaje.de.población.sin.afiliación.a.servicios.de.salud": 45.8, "Porcentaje.de.viviendas.particulares.habitadas.con.piso.de.tierra": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.excusado.o.sanitario": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.agua.entubada.en.el.ámbito.de.la.vivienda": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.drenaje": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.energía.eléctrica": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.lavadora": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.refrigerador": 0.0, "indice": -1.0726254878682022, "Grado": "Muy bajo" }, "geometry": { "type": "MultiPolygon", "coordinates": [ [ [ [ -101.249526691282398, 19.694402198601946 ], [ -101.249524661353234, 19.694381489132386 ], [ -101.249488570800494, 19.694013868634617 ], [ -101.250132270630175, 19.694044268685385 ], [ -101.249985071095054, 19.694415779135756 ], [ -101.249526691282398, 19.694402198601946 ] ] ] ] } },
+                { "type": "Feature", "properties": { "Clave.geoestadística": "1605300012660034", "Porcentaje.de.población.de.15.años.y.más.analfabeta": 3.7, "Porcentaje.de.población.de.6.a.11.años.que.no.asiste.a.la.escuela": 0.0, "Porcentaje.de.población.de.15.años.y.más.con.educación.básica.incompleta": 32.0, "Porcentaje.de.población.sin.afiliación.a.servicios.de.salud": 39.3, "Porcentaje.de.viviendas.particulares.habitadas.con.piso.de.tierra": 9.4, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.excusado.o.sanitario": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.agua.entubada.en.el.ámbito.de.la.vivienda": 2.2, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.drenaje": 1.6, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.energía.eléctrica": 0.0, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.lavadora": 22.2, "Porcentaje.de.viviendas.particulares.habitadas.que.no.disponen.de.refrigerador": 11.1, "indice": 1.0353194812882884, "Grado": "Medio" }, "geometry": { "type": "MultiPolygon", "coordinates": [ [ [ [ -101.252331400362877, 19.698265430086874 ], [ -101.252623310278878, 19.698770000248167 ], [ -101.252915200300578, 19.699274579971572 ], [ -101.251813290120424, 19.699537949647059 ], [ -101.251720229910717, 19.699560200385204 ], [ -101.251249629941896, 19.699672680417823 ], [ -101.251130860011116, 19.699701059749625 ], [ -101.250557290110891, 19.699838139711844 ], [ -101.250554739725317, 19.699825519773697 ], [ -101.250517980405689, 19.699643540020002 ], [ -101.250516110028656, 19.699634280324425 ], [ -101.250520030453586, 19.699445599686065 ], [ -101.250521460402254, 19.6993761700367 ], [ -101.250547650071695, 19.699249890333974 ], [ -101.250626539535872, 19.698869630020916 ], [ -101.250628339914869, 19.69886105008613 ], [ -101.25063223037121, 19.698842199619971 ], [ -101.250672519608386, 19.698667380352102 ], [ -101.251328149833697, 19.6985129798963 ], [ -101.251397750228762, 19.698496600355394 ], [ -101.251492110023122, 19.698474379830561 ], [ -101.251643419662599, 19.698880630331285 ], [ -101.251426320127493, 19.698959030142568 ], [ -101.251433570198785, 19.698978719637807 ], [ -101.251441380236457, 19.69899993989457 ], [ -101.251720709596796, 19.698905120311256 ], [ -101.251568460243419, 19.698459060394438 ], [ -101.251594449867312, 19.698451199964236 ], [ -101.251608090138106, 19.698447090321583 ], [ -101.251620429859543, 19.6984433503575 ], [ -101.251646400175176, 19.698435519730428 ], [ -101.251647740120035, 19.698435120337805 ], [ -101.251672380106413, 19.698427680083736 ], [ -101.251687370055592, 19.698423140275651 ], [ -101.251698349564094, 19.698419830411744 ], [ -101.251742449847555, 19.698406510283483 ], [ -101.251760539584382, 19.698401029657255 ], [ -101.251778650365964, 19.698395550039187 ], [ -101.251832940384887, 19.698379149933235 ], [ -101.251851059717652, 19.698373680318014 ], [ -101.251926719880345, 19.698356629919562 ], [ -101.252230600149559, 19.698288140437477 ], [ -101.252331400362877, 19.698265430086874 ] ] ] ] } }
+            ]
+        };
+        
+        // Función para cargar el archivo GeoJSON automáticamente
+        async function loadDataFromFile() {
+            try {
+                const response = await fetch('./indice_manzanas/manzanas_irs.geojson');
+                if (response.ok) {
+                    const geojsonData = await response.json();
+                    loadGeoJSON(geojsonData);
+                    console.log('Datos cargados exitosamente desde manzanas_irs.geojson');
+                } else {
+                    console.warn('No se pudo cargar el archivo manzanas_irs.geojson, usando datos de muestra');
+                    loadGeoJSON(sampleData);
+                }
+            } catch (error) {
+                console.error('Error al cargar el archivo:', error);
+                console.log('Cargando datos de muestra...');
+                loadGeoJSON(sampleData);
+            }
+        }
+        
+        // Cargar los datos al inicio
+        loadDataFromFile();
+    </script>
+</body>
+</html>
